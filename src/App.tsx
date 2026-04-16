@@ -148,7 +148,7 @@ export default function App() {
             className="max-w-3xl"
           >
             <h1 className="text-6xl sm:text-7xl font-serif italic mb-8 tracking-tight leading-[1.1]">
-              Shared <span className="text-[#c4a484]">Whispers</span>
+              <span className="text-[#c4a484]">Whisper</span>
             </h1>
             <div className="flex items-center gap-4 mb-8">
               <span className="w-12 h-[1px] bg-[#c4a484]"></span>
@@ -260,9 +260,9 @@ export default function App() {
 
       {/* Footer */}
       <footer className="py-20 text-center border-t border-white/5">
-        <div className="logo font-serif italic text-xl tracking-[0.3em] text-[#c4a484]/40 mb-4 uppercase">Unsaid</div>
+        <div className="logo font-serif italic text-xl tracking-[0.3em] text-[#c4a484]/40 mb-4 uppercase">Whisper</div>
         <p className="text-white/20 text-[10px] uppercase tracking-[0.4em]">
-          Shared Whispers &bull; {new Date().getFullYear()}
+          Whisper &bull; {new Date().getFullYear()}
         </p>
       </footer>
     </div>
