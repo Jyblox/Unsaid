@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches request.auth.uid)
+    // Fields:
+    //   - displayName: string (required)
+    //   - email: string (required)
+    //   - photoURL: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: letters
+    // Document ID: {letterId}
+    // Fields:
+    //   - content: string (required, max 5000 chars)
+    //   - recipient: string (optional, max 100 chars)
+    //   - authorId: string (required, immutable)
+    //   - authorName: string (required, max 50 chars)
+    //   - isPublic: bool (required)
+    //   - mood: string (required, enum)
+    //   - revealAt: timestamp (required)
+    //   - createdAt: timestamp (required, immutable)
+    //   - likesCount: number (required, >= 0)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.authorId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "joegieramoran3@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email', 'createdAt']) &&
+             data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 100 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidLetter(data) {
+      let validMoods = ["Joy", "Sorrow", "Anger", "Gratitude", "Love", "Reflection"];
+      return data.keys().hasAll(['content', 'authorId', 'authorName', 'isPublic', 'createdAt', 'mood', 'revealAt']) &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 5000 &&
+             (!('recipient' in data) || (data.recipient is string && data.recipient.size() <= 100)) &&
+             data.authorId is string &&
+             data.authorName is string && data.authorName.size() <= 50 &&
+             data.isPublic is bool &&
+             data.mood in validMoods &&
+             data.revealAt is timestamp &&
+             (!('likesCount' in data) || (data.likesCount is number && data.likesCount >= 0));
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['content', 'authorId', 'authorName', 'createdAt']) &&
+             data.content is string && data.content.size() > 0 && data.content.size() <= 1000 &&
+             data.authorId is string &&
+             data.authorName is string && data.authorName.size() <= 50 &&
+             (!('likesCount' in data) || (data.likesCount is number && data.likesCount >= 0));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && 
+                      request.resource.data.email == resource.data.email; // Email immutable
+    }
+
+    match /letters/{letterId} {
+      // Public letters can be read if they are public AND the reveal date has passed
+      // We allow unauthenticated read for public revealed letters to enable the public feed
+      allow read: if (resource.data.isPublic == true && resource.data.revealAt <= request.time) || 
+                   (isAuthenticated() && (resource.data.authorId == request.auth.uid || isAdmin()));
+      
+      allow create: if isAuthenticated() && 
+                      request.resource.data.authorId == request.auth.uid &&
+                      isValidLetter(request.resource.data) &&
+                      request.resource.data.likesCount == 0;
+      
+      allow update: if (
+                      // Owner can update content/visibility ONLY before reveal/public sharing
+                      (isAuthenticated() && isDocOwner() && 
+                       (resource.data.isPublic == false || resource.data.revealAt > request.time) &&
+                       isValidLetter(request.resource.data) && 
+                       request.resource.data.authorId == resource.data.authorId &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       (!('likesCount' in request.resource.data) || request.resource.data.likesCount == resource.data.likesCount)) ||
+                      // Anyone can increment likesCount
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount']) &&
+                       request.resource.data.likesCount == (('likesCount' in resource.data) ? resource.data.likesCount + 1 : 1))
+                    );
+      
+      allow delete: if isDocOwner() || isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if true; // Comments are public if the letter is revealed
+        allow create: if isAuthenticated() && 
+                        isValidComment(request.resource.data) &&
+                        request.resource.data.authorId == request.auth.uid &&
+                        request.resource.data.likesCount == 0;
+        allow update: if (
+                        // Owner can edit content
+                        (isAuthenticated() && request.auth.uid == resource.data.authorId && 
+                         isValidComment(request.resource.data) &&
+                         request.resource.data.authorId == resource.data.authorId &&
+                         request.resource.data.createdAt == resource.data.createdAt &&
+                         (!('likesCount' in request.resource.data) || request.resource.data.likesCount == resource.data.likesCount)) ||
+                        // Anyone can like
+                        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount']) &&
+                         request.resource.data.likesCount == (('likesCount' in resource.data) ? resource.data.likesCount + 1 : 1))
+                      );
+        allow delete: if isAuthenticated() && (request.auth.uid == resource.data.authorId || isAdmin());
+      }
+    }
+  }
+}

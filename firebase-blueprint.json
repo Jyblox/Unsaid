@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "Letter": {
+      "title": "Letter",
+      "description": "A letter or unsaid word posted by a user.",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string",
+          "description": "The body of the letter."
+        },
+        "recipient": {
+          "type": "string",
+          "description": "Who the letter is addressed to."
+        },
+        "authorId": {
+          "type": "string",
+          "description": "The UID of the user who wrote the letter."
+        },
+        "authorName": {
+          "type": "string",
+          "description": "The display name or 'Anonymous'."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether the letter is visible to everyone."
+        },
+        "mood": {
+          "type": "string",
+          "enum": ["Joy", "Sorrow", "Anger", "Gratitude", "Love", "Reflection"],
+          "description": "The emotional tone of the letter."
+        },
+        "revealAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the letter should be revealed to others."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the letter was created."
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Number of people who offered silent support."
+        }
+      },
+      "required": ["content", "authorId", "isPublic", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile information.",
+      "type": "object",
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "photoURL": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["displayName", "email", "createdAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "A response to a letter.",
+      "type": "object",
+      "properties": {
+        "content": {
+          "type": "string"
+        },
+        "authorId": {
+          "type": "string"
+        },
+        "authorName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "likesCount": {
+          "type": "number",
+          "description": "Number of people who liked the comment."
+        }
+      },
+      "required": ["content", "authorId", "authorName", "createdAt", "likesCount"]
+    }
+  },
+  "firestore": {
+    "/letters/{letterId}": {
+      "schema": "Letter",
+      "description": "Collection of all letters."
+    },
+    "/letters/{letterId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Comments on a specific letter."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Private user profiles."
+    }
+  }
+}
